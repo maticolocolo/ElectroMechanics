@@ -8,10 +8,10 @@ marca su jornada con GPS y envía informes con fotografía.
 
 ## Integrantes
 
-| Nombre | Rol en el equipo |
+| Nombre |
 |---|---|
-| Matías [Apellido] | [completar: p. ej. backend + rol supervisor] |
-| [Nombre compañero/a] | [completar: p. ej. app técnico + pruebas] |
+| Matías Herrera |
+
 
 Trello: [pegar enlace del tablero]
 
