@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TaskGo"
+rootProject.name = "ElectroMechanics"
 include(":app")

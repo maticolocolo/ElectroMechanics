@@ -1,191 +1,136 @@
-# ⚙️ Electromechanics
+# ⚙️ ElectroMechanics — App móvil Android
 
-## Descripción del proyecto
+Aplicación móvil para **Electromechanics Ingeniería SpA**: gestiona las órdenes de mantención electromecánica en terreno.
+El **supervisor** crea y asigna órdenes, revisa los informes y controla la asistencia; el **técnico** ejecuta las órdenes,
+marca su jornada con GPS y envía informes con fotografía.
 
-**Electromechanics** es una aplicación móvil Android orientada a la gestión de servicios de mantenimiento electromecánico, permitiendo conectar clientes y trabajadores mediante una plataforma digital.
+> Repositorio del backend (microservicios Spring Boot): https://github.com/maticolocolo/ElectromechanicsBackend
 
-El proyecto busca facilitar la administración de solicitudes, el seguimiento de servicios y la gestión de información mediante una aplicación móvil conectada a un backend y una base de datos Oracle.
+## Integrantes
 
-## Tecnologías utilizadas
+| Nombre | Rol en el equipo |
+|---|---|
+| Matías [Apellido] | [completar: p. ej. backend + rol supervisor] |
+| [Nombre compañero/a] | [completar: p. ej. app técnico + pruebas] |
 
-### Aplicación Android
-- Kotlin
-- Android Studio
-- Jetpack Compose
-- Material Design 3
-- MVVM (Model-View-ViewModel)
-- ViewModel
-- StateFlow
-- Room / SQLite
-- Retrofit
+Trello: [pegar enlace del tablero]
 
-### Backend
-- Java
-- Spring Boot
-- Spring Data JPA
-- Hibernate
-- API REST
-- Maven
+## Roles y privilegios
 
-### Base de datos
-- Oracle Cloud
-- Oracle Database
-- JDBC
-- Hibernate ORM
+| Rol | Puede hacer |
+|---|---|
+| **Técnico** | Ver su hoja de ruta (también sin conexión), iniciar órdenes, enviar informe técnico con foto + GPS, marcar entrada/salida con GPS, ver el clima en terreno, editar su perfil |
+| **Supervisor** | Crear, editar, eliminar y asignar órdenes (CRUD), filtrar por estado, aprobar o rechazar informes (con motivo), ver técnicos en jornada y sus marcaciones GPS, editar su perfil |
 
-### Herramientas de desarrollo
-- Git
-- GitHub
-- Postman
-- Android Studio
-- Visual Studio Code
+Los privilegios se modelan con herencia y polimorfismo: `Usuario` (clase sellada) → `Tecnico` / `Supervisor`, cada uno con su propio conjunto de `Permiso` (`model/Usuario.kt`).
 
-## Funcionalidades principales
+**Cuentas de demostración** (las crea el backend la primera vez que se ejecuta):
 
-### Módulo Cliente
-- Inicio de sesión.
-- Registro de solicitudes de mantenimiento.
-- Ingreso de título y descripción de solicitudes.
-- Consulta de solicitudes realizadas.
-- Visualización del estado de las solicitudes.
+| Rol | RUT | Contraseña |
+|---|---|---|
+| Supervisor | 11.111.111-1 | Super1234 |
+| Técnico | 22.222.222-2 | Tecnico123 |
+| Técnico | 33.333.333-3 | Tecnico123 |
 
-### Módulo Trabajador
-- Gestión de servicios asignados.
-- Consulta de órdenes de trabajo.
-- Registro de información de mantenimiento.
-- Gestión de informes técnicos.
-- Uso de funcionalidades de ubicación y cámara.
+Código para registrar una cuenta de supervisor: `SUP-2026`.
 
-## Arquitectura del sistema
+## Funcionalidades
 
-El proyecto utiliza una arquitectura basada en tres componentes principales:
+- Inicio de sesión, registro (con elección de rol), recuperación de contraseña y modificación de perfil.
+- Formularios validados con ícono, borde rojo y mensaje por campo; la validación está en `validation/Validadores.kt` (fuera de la UI) y la ejecuta el ViewModel.
+- Ciclo de vida de la orden: `PENDIENTE → EN_PROCESO → FINALIZADA (en revisión) → CERRADA`; si el supervisor rechaza el informe vuelve a `EN_PROCESO` y el técnico ve el motivo.
+- Animaciones: transiciones entre pantallas (NavHost), `Crossfade` entre pestañas, `AnimatedVisibility` en mensajes de error, `animateColorAsState` en las insignias de estado, `AnimatedContent` en el botón con carga y en la vista previa de la foto, `animateContentSize` en tarjetas, logo con rebote (`spring`).
+- Recursos nativos: **cámara** (foto de evidencia), **GPS** (marcación de jornada y ubicación del informe), **vibración** al confirmar acciones, selector nativo de fecha/hora y apertura de Google Maps.
+- Persistencia local con **Room**: caché de la hoja de ruta del técnico (funciona sin señal) y marcaciones pendientes de sincronizar. Sesión y URL del servidor en SharedPreferences.
+- API externa **Open-Meteo** (clima actual y alertas de seguridad para el trabajo en terreno).
 
-1. **Aplicación Android:** desarrollada en Kotlin y Jetpack Compose.
-2. **Backend:** desarrollado con Spring Boot, encargado de procesar las solicitudes y gestionar la comunicación mediante servicios REST.
-3. **Base de datos:** Oracle Cloud, utilizada para almacenar la información del sistema.
+## Arquitectura (MVVM)
 
-### Flujo de comunicación
-
-```text
-        APLICACIÓN ANDROID
-        Kotlin / Compose
-               |
-               |
-            Retrofit
-               |
-               v
-        BACKEND SPRING BOOT
-             API REST
-               |
-               |
-        Spring Data JPA
-               |
-               v
-          ORACLE CLOUD
-          BASE DE DATOS
+```
+app/src/main/java/cl/duoc/electromechanics/
+├── model/            Clases de dominio: Usuario (Tecnico/Supervisor), OrdenTrabajo, Informe, Marcacion, Clima, Resultado
+├── validation/       Validadores y RutUtil (lógica de formularios, sin dependencias de Android)
+├── data/
+│   ├── local/        Room: entidades, DAO, AppDatabase + SesionStore (SharedPreferences)
+│   ├── remote/       Retrofit: ElectroApi (microservicios propios), ClimaApi (API externa), DTO
+│   └── repository/   BaseRepository (manejo de excepciones) y un repositorio por microservicio
+├── viewmodel/        AuthViewModel, TecnicoViewModel, SupervisorViewModel, PerfilViewModel (StateFlow)
+├── nativo/           CamaraHelper, UbicacionHelper, Vibrador
+└── ui/
+    ├── theme/        Colores y tipografía propios (Material 3)
+    ├── components/   Composables reutilizables (CampoTexto, BotonCarga, insignias, selector...)
+    ├── navigation/   AppNavigation (rutas por rol, transiciones)
+    └── screens/      auth/, tecnico/, supervisor/, perfil/
 ```
 
-## Backend y API REST
+Flujo: **Pantalla (Composable)** → llama funciones del **ViewModel** → el ViewModel usa el **Repository** → el Repository habla con **Room** (local) o **Retrofit** (remoto) → el ViewModel actualiza su `StateFlow` → la pantalla se recompone sola.
 
-El backend permite gestionar la comunicación entre la aplicación Android y la base de datos.
+### Almacenamiento local vs externo
 
-Se utilizan servicios REST para operaciones como:
+| Dónde | Qué se guarda | Por qué |
+|---|---|---|
+| Room (teléfono) | Hoja de ruta del técnico, marcaciones pendientes | El técnico trabaja en plantas sin señal; no debe perder la ruta ni sus marcaciones |
+| SharedPreferences | Sesión iniciada, URL del servidor | Abrir la app sin volver a iniciar sesión |
+| Base de datos del backend (H2 / Oracle) | Usuarios, órdenes, informes, marcaciones | Fuente oficial compartida entre técnicos y supervisores |
 
-- Consultar solicitudes.
-- Registrar nuevas solicitudes.
-- Consultar información de servicios.
-- Gestionar información de mantenimiento.
+## Endpoints utilizados
 
-Las pruebas de comunicación y operaciones de la API se realizan mediante Postman.
+**Microservicios propios** (backend Spring Boot, puerto 8080):
 
-## Base de datos
+| Método | Endpoint | Uso en la app |
+|---|---|---|
+| POST | `/api/auth/login` | Inicio de sesión |
+| POST | `/api/auth/registro` | Registro de usuario |
+| POST | `/api/auth/recuperar` | Recuperar contraseña |
+| GET | `/api/usuarios?rol=TECNICO` | Lista de técnicos (supervisor) |
+| PUT | `/api/usuarios/{id}` | Modificar perfil |
+| GET | `/api/ordenes?tecnicoId=` | Hoja de ruta / panel del supervisor |
+| POST | `/api/ordenes` | Crear orden |
+| PUT | `/api/ordenes/{id}` | Editar orden |
+| PUT | `/api/ordenes/{id}/estado` | Iniciar orden |
+| DELETE | `/api/ordenes/{id}` | Eliminar orden pendiente |
+| GET | `/api/informes` | Informes (supervisor y técnico) |
+| POST | `/api/informes` | Enviar informe con foto y GPS |
+| PUT | `/api/informes/{id}/revision` | Aprobar / rechazar informe |
+| GET | `/api/asistencias` | Marcaciones del equipo |
+| POST | `/api/asistencias` | Marcar entrada / salida |
 
-El sistema utiliza Oracle Cloud como plataforma de almacenamiento de información.
+**API externa:** `GET https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto` (sin API key).
 
-La conexión se realiza mediante JDBC y la persistencia de datos se gestiona utilizando Spring Data JPA e Hibernate.
+## Cómo ejecutar
 
-## Instalación y ejecución
+1. **Backend primero:** clonar `ElectromechanicsBackend` y ejecutar `mvnw.cmd spring-boot:run` (ver su README). Comprobar en el navegador `http://localhost:8080/`.
+2. Abrir esta carpeta en **Android Studio** (la que contiene `settings.gradle.kts`) y esperar la sincronización de Gradle.
+3. Ejecutar en el **emulador**: la app usa por defecto `http://10.0.2.2:8080/` (el PC visto desde el emulador).
+4. En un **teléfono físico**: PC y teléfono en la misma red Wi-Fi; en la pantalla de login tocar ⚙️ y escribir `http://IP_DEL_PC:8080/` (la IP se ve con `ipconfig`). Si no conecta, permitir Java en el Firewall de Windows.
+5. En el emulador, para probar el GPS: `...` (Extended controls) → **Location** → **Send**.
 
-### Aplicación Android
+## Pruebas unitarias
 
-1. Descargar o clonar el repositorio.
-2. Abrir el proyecto desde Android Studio.
-3. Esperar la sincronización de Gradle.
-4. Configurar el acceso al backend.
-5. Ejecutar la aplicación en un emulador o dispositivo Android.
+Ubicadas en `app/src/test/java/cl/duoc/electromechanics/` (JUnit 4 + MockK + kotlinx-coroutines-test):
 
-### Backend
+| Clase | Qué prueba | Qué se mockea |
+|---|---|---|
+| `ValidadoresTest` | RUT (dígito verificador), correo, celular, contraseña, fecha, URL | — (funciones puras) |
+| `ModeloTest` | Permisos por rol (polimorfismo), reglas de estado, clima | — |
+| `AuthViewModelTest` | Login, registro, recuperación, URL del servidor | `UsuarioRepository` |
+| `TecnicoViewModelTest` | Hoja de ruta, iniciar orden, informe con foto/GPS, marcación | 4 repositorios |
+| `SupervisorViewModelTest` | CRUD de órdenes, filtros, revisión de informes | 4 repositorios |
+| `PerfilViewModelTest` | Edición de perfil y cambio de contraseña | `UsuarioRepository` |
+| `OrdenRepositoryTest` | Sincronización con Room, errores de red y de negocio | `ElectroApi` (Retrofit) y `OrdenDao` (Room) |
+| `AsistenciaRepositoryTest` | Marcación offline y sincronización | `ElectroApi` y `MarcacionDao` |
 
-1. Abrir el proyecto backend.
-2. Configurar las credenciales de conexión a Oracle.
-3. Verificar la configuración de la base de datos.
-4. Ejecutar el backend mediante Maven:
+Ejecutar: clic derecho sobre la carpeta `test` → **Run 'Tests in ...'**, o `gradlew.bat testDebugUnitTest`.
 
-```bash
-mvn spring-boot:run
-```
+## APK firmado
 
-El servidor estará disponible en el puerto configurado, normalmente:
+- Keystore: **`keystore/electromechanics.jks`** (alias `electromechanics`, contraseña `electro2026`).
+- La firma está configurada en `app/build.gradle.kts` (`signingConfigs.release`).
+- Generar: `gradlew.bat assembleRelease` o **Build → Generate Signed App Bundle / APK → APK → release**.
+- APK resultante: `app/build/outputs/apk/release/app-release.apk` → copiar a la carpeta **`apk/`** de este repositorio.
 
-```text
-http://localhost:8080
-```
+> El keystore se publica solo porque la pauta lo exige para la evaluación. En una app real nunca se sube al repositorio.
 
-### Conexión con dispositivo físico
+## Tecnologías
 
-Para ejecutar la aplicación desde un teléfono Android, se debe configurar la dirección IP local del computador donde se encuentra funcionando el backend.
-
-## Pruebas realizadas
-
-- Verificación de compilación Android.
-- Pruebas de funcionamiento de la aplicación.
-- Pruebas de endpoints mediante Postman.
-- Pruebas de comunicación con el backend.
-- Verificación de operaciones de solicitudes.
-- Generación de APK en versión Release.
-- Firma del APK de entrega.
-
-## Versión de entrega
-
-Se generó una versión de producción de la aplicación Android mediante Android Studio.
-
-**Archivo:** `app-release.apk`
-
-**Tipo de compilación:** Release
-
-**Firma:** APK firmado.
-
-## Documentación técnica
-
-El proyecto contempla documentación técnica y diagramas que describen:
-
-- Arquitectura general del sistema.
-- Comunicación entre Android y backend.
-- Funcionamiento de los componentes.
-- Flujo de información.
-- Integración con Oracle Cloud.
-
-## Seguridad
-
-- Las credenciales de Oracle deben mantenerse protegidas.
-- No publicar contraseñas ni archivos Wallet.
-- No subir claves privadas de firma al repositorio.
-- Utilizar archivos de configuración seguros para las conexiones.
-
-## Información académica
-
-**Proyecto:** Electromechanics
-
-**Área:** Desarrollo de aplicaciones móviles.
-
-**Plataforma:** Android.
-
-**Lenguaje principal:** Kotlin.
-
-**Backend:** Spring Boot.
-
-**Base de datos:** Oracle Cloud.
-
----
-
-Desarrollado como proyecto académico de desarrollo de software.
+Kotlin · Jetpack Compose · Material 3 · MVVM · StateFlow · Navigation Compose · Room · Retrofit + Gson · Fused Location Provider · JUnit 4 · MockK
