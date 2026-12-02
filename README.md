@@ -134,3 +134,6 @@ Ejecutar: clic derecho sobre la carpeta `test` → **Run 'Tests in ...'**, o `gr
 ## Tecnologías
 
 Kotlin · Jetpack Compose · Material 3 · MVVM · StateFlow · Navigation Compose · Room · Retrofit + Gson · Fused Location Provider · JUnit 4 · MockK
+
+## Trello
+https://trello.com/invite/b/6ad8492633d9ab0dc8f1e5ef/ATTI0e573ed8b1c6394ae30711f7a85b486dD939BD4E/electromechanics-dsy1105
